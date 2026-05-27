@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pressing Toward the Mark: A Journey with Paul</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #2c3e50;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #333;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background-color: #ecf0f1;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* Overlay Styles */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            z-index: 10;
+            padding: 40px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            color: #f1c40f;
+            margin-bottom: 10px;
+        }
+
+        h1.game-over-title {
+            color: #e74c3c;
+            font-size: 48px;
+        }
+
+        p {
+            font-size: 18px;
+            line-height: 1.6;
+            max-width: 600px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+            background-color: #f1c40f;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background-color: #f39c12;
+        }
+
+        /* Story Modal specifics */
+        #story-title {
+            color: #2ecc71;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        #story-text {
+            font-size: 16px;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="start-screen" class="overlay">
+            <h1>Pressing Toward the Mark</h1>
+            <p>In New Testament Greek, the word for sin is <em>hamartia</em>, meaning 'to miss the mark.' Join the Apostle Paul and early Saints as they strive to hit the mark of the high calling of Christ.</p>
+            <p><strong>Controls & Rules:</strong> Hold the Left Mouse Button (up to 2.5s) to draw your bow. Move the mouse to aim, and release to fire. You have unlimited arrows, but if the <strong>15-second timer</strong> runs out, you lose a life and must restart the stage!</p>
+            <button id="start-btn">Start Journey</button>
+        </div>
+
+        <div id="story-modal" class="overlay hidden">
+            <h1 id="story-title">Character Unlocked</h1>
+            <p id="story-text">Story text goes here...</p>
+            <button id="next-btn">Continue Journey</button>
+        </div>
+
+        <div id="game-over-screen" class="overlay hidden">
+            <h1 class="game-over-title">Game Over</h1>
+            <p>You ran out of time and lost all your lives. Do not lose faith; try again!</p>
+            <button id="restart-game-btn">Restart Game</button>
+        </div>
+
+        <div id="end-screen" class="overlay hidden">
+            <h1>Journey Complete</h1>
+            <p>You have pressed toward the mark and finished the course. Thank you for exploring the history of the early Saints.</p>
+            <button id="play-again-btn">Play Again</button>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+
+    <script>
+        /**
+         * THEOLOGICAL NARRATIVE DATA (8 Levels)
+         */
+        const characterStories = [
+            { // Level 1
+                name: "Barnabas (100m)",
+                text: "Barnabas, originally named Joseph, was a Levite from Cyprus. The Apostles surnamed him Barnabas, meaning 'Son of Consolation' or 'Son of Encouragement.' As recorded in Acts 4, he lived the law of consecration by selling his land and giving the money to the Apostles. He was instrumental in introducing the newly converted Saul (Paul) to the skeptical Apostles and later served as Paul's first missionary companion on his first major journey."
+            },
+            { // Level 2
+                name: "Stephen (150m)",
+                text: "Stephen was a man 'full of faith and of the Holy Ghost,' chosen as one of the first seven deacons to assist the Apostles. He became the first Christian martyr. In Acts 7, he delivered a powerful defense before the Sanhedrin, summarizing Israel's history and testifying of Christ. As he was stoned, he saw the heavens open and Jesus standing on the right hand of God. A young man named Saul stood by, consenting to his death—a moment that surely haunted and shaped Paul later."
+            },
+            { // Level 3
+                name: "Cornelius (200m)",
+                text: "Cornelius was a Roman Centurion and a 'God-fearer'—a Gentile who worshiped the God of Israel. His prayers and alms were recognized by God, who sent an angel to him. Simultaneously, Peter received a vision of unclean animals in Joppa, teaching him that God is no respecter of persons. This pivotal moment in Acts 10 opened the preaching of the gospel directly to the Gentiles without requiring them to adhere to the Law of Moses first."
+            },
+            { // Level 4
+                name: "Timothy (250m)",
+                text: "Timothy was a young disciple from Lystra; his mother was Jewish and his father Greek. He became Paul's trusted companion, representative, and beloved 'son in the faith.' He served with Paul in Corinth and Ephesus. Paul wrote two epistles to Timothy, instructing him on how to lead the church, reminding him to minister with charity out of a pure heart, and warning him to stand firm against false teachings in the growing Church."
+            },
+            { // Level 5
+                name: "John Mark (200m - Moving)",
+                text: "John Mark was a junior companion who abruptly abandoned Paul and Barnabas at Perga, returning to Jerusalem. This desertion deeply frustrated Paul, eventually causing the two senior missionaries (Paul and Barnabas) to split paths before their second journey. However, John Mark later matured in the faith, becoming a valuable companion to Peter and ultimately reconciling with Paul, who asked for him at the end of his life."
+            },
+            { // Level 6
+                name: "James (250m - Moving)",
+                text: "James, known as the brother of Jesus, became the prominent leader of the Jerusalem branch of the Church. During the pivotal Jerusalem Council (Acts 15), it was James who delivered the official verdict uniting the factions: Gentile converts did not need to be circumcised or keep the full Law of Moses, but they should avoid idols, blood, and fornication."
+            },
+            { // Level 7
+                name: "Peter / Cephas (200m - Teleporting)",
+                text: "Peter, the chief Apostle, was the one whose vision of unclean animals boldly opened the gospel to the Gentiles. Yet, human weakness remained. In Antioch, he was later publicly rebuked by Paul for hypocritically withdrawing from eating at Gentile tables out of fear of the circumcision faction from Jerusalem, showing that even great leaders still strove to perfectly 'hit the mark.'"
+            },
+            { // Level 8
+                name: "Apollos (250m - Teleporting)",
+                text: "Apollos was a Jewish Christian from Alexandria, described as an eloquent man and mighty in the scriptures. He became a highly effective missionary in Corinth. However, he inadvertently became the center of status-seeking factions when members started ranking their spirituality based on which leader baptized them ('I am of Paul; and I of Apollos'). Paul had to correct this, reminding them that leaders only plant and water, but God gives the increase."
+            }
+        ];
+
+        /**
+         * LEVEL DESIGN CONFIGURATION
+         */
+        const levelsConfig = [
+            { distance: 350, radius: 30, type: 'static', speed: 0 },         // L1: 100m
+            { distance: 500, radius: 20, type: 'static', speed: 0 },         // L2: 150m (smaller)
+            { distance: 650, radius: 30, type: 'updown', speed: 2 },         // L3: 200m (moving)
+            { distance: 750, radius: 30, type: 'updown', speed: 4 },         // L4: 250m (faster moving)
+            { distance: 650, radius: 30, type: 'circle', speed: 2.5 },       // L5: 200m (circle)
+            { distance: 750, radius: 30, type: 'circle', speed: 4.5 },       // L6: 250m (fast circle)
+            { distance: 650, radius: 30, type: 'teleport', interval: 2000 }, // L7: 200m (teleport 2s)
+            { distance: 750, radius: 20, type: 'teleport', interval: 1000 }  // L8: 250m (smaller, teleport 1s)
+        ];
+
+        // --- GAME ENGINE & STATE ---
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI Elements
+        const startScreen = document.getElementById('start-screen');
+        const storyModal = document.getElementById('story-modal');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const endScreen = document.getElementById('end-screen');
+        
+        const storyTitle = document.getElementById('story-title');
+        const storyText = document.getElementById('story-text');
+        
+        const startBtn = document.getElementById('start-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const restartGameBtn = document.getElementById('restart-game-btn');
+        const playAgainBtn = document.getElementById('play-again-btn');
+
+        // Game State Variables
+        let currentLevel = 0;
+        let isPlaying = false;
+        let lives = 3;
+        let timeLeft = 15.0;
+        let lastTimestamp = 0;
+        
+        let mouseX = 0;
+        let mouseY = 0;
+        let isHolding = false;
+        let chargeStartTime = 0;
+        let currentPower = 0; // 0 to 1
+
+        // Physics Constants
+        const GRAVITY = 0.4;
+        const MAX_CHARGE_TIME = 2500; // 2.5 seconds
+        const MAX_LAUNCH_VELOCITY = 28; 
+
+        // Entities
+        const archer = { x: 80, y: 450, angle: 0 };
+        let arrow = { active: false, x: 0, y: 0, vx: 0, vy: 0, angle: 0 };
+        
+        // Target dynamic properties
+        let target = {
+            x: 0, y: 0, startX: 0, startY: 0, radius: 30,
+            type: 'static', speed: 0, timeParam: 0, teleportInterval: 0, timeSinceTeleport: 0
+        };
+
+        // Event Listeners
+        startBtn.addEventListener('click', () => initGame(true));
+        restartGameBtn.addEventListener('click', () => initGame(true));
+        playAgainBtn.addEventListener('click', () => initGame(true));
+        nextBtn.addEventListener('click', loadNextLevel);
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+
+            if (!arrow.active && isPlaying) {
+                archer.angle = Math.atan2(mouseY - archer.y, mouseX - archer.x);
+                if (archer.angle > Math.PI / 4) archer.angle = Math.PI / 4;
+                if (archer.angle < -Math.PI / 2) archer.angle = -Math.PI / 2;
+            }
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (isPlaying && !arrow.active && timeLeft > 0) {
+                isHolding = true;
+                chargeStartTime = Date.now();
+            }
+        });
+
+        canvas.addEventListener('mouseup', (e) => {
+            if (isPlaying && isHolding && !arrow.active) {
+                isHolding = false;
+                fireArrow();
+            }
+        });
+
+        // --- GAME LOGIC FLOW ---
+
+        function initGame(fullReset = false) {
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            
+            if (fullReset) {
+                currentLevel = 0;
+                lives = 3;
+            }
+            
+            setupLevel();
+            isPlaying = true;
+            lastTimestamp = 0; // Reset time to prevent huge delta leaps
+            requestAnimationFrame(gameLoop);
+        }
+
+        function setupLevel() {
+            const config = levelsConfig[currentLevel];
+            
+            target.startX = config.distance;
+            target.startY = 350; // Base height
+            target.x = target.startX;
+            target.y = target.startY;
+            target.radius = config.radius;
+            target.type = config.type;
+            target.speed = config.speed || 0;
+            target.teleportInterval = config.interval || 0;
+            
+            target.timeParam = 0;
+            target.timeSinceTeleport = 0;
+
+            resetAttemptState();
+        }
+
+        function resetAttemptState() {
+            arrow.active = false;
+            isHolding = false;
+            currentPower = 0;
+            timeLeft = 15.0;
+        }
+
+        function loadNextLevel() {
+            storyModal.classList.add('hidden');
+            currentLevel++;
+            
+            if (currentLevel >= levelsConfig.length) {
+                endScreen.classList.remove('hidden');
+                isPlaying = false;
+            } else {
+                setupLevel();
+                isPlaying = true;
+                lastTimestamp = 0;
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function fireArrow() {
+            arrow.active = true;
+            arrow.x = archer.x;
+            arrow.y = archer.y;
+            
+            const velocity = currentPower * MAX_LAUNCH_VELOCITY;
+            arrow.vx = Math.cos(archer.angle) * velocity;
+            arrow.vy = Math.sin(archer.angle) * velocity;
+            currentPower = 0; 
+        }
+
+        function handleHit() {
+            isPlaying = false;
+            arrow.active = false;
+            
+            const story = characterStories[currentLevel];
+            storyTitle.innerText = story.name;
+            storyText.innerText = story.text;
+            storyModal.classList.remove('hidden');
+        }
+
+        function handleTimeOut() {
+            lives--;
+            if (lives <= 0) {
+                isPlaying = false;
+                gameOverScreen.classList.remove('hidden');
+            } else {
+                // Reset arrow and timer for the next attempt on the same level
+                resetAttemptState();
+            }
+        }
+
+        function updatePhysics(deltaTime) {
+            // Update Timer continuously for the stage
+            timeLeft -= deltaTime / 1000;
+            if (timeLeft <= 0) {
+                timeLeft = 0;
+                handleTimeOut();
+                return; // Stop further physics updates this frame
+            }
+
+            // Update Target Behavior
+            if (target.type === 'updown') {
+                target.timeParam += target.speed * (deltaTime / 1000);
+                target.y = target.startY + Math.sin(target.timeParam) * 120;
+            } else if (target.type === 'circle') {
+                target.timeParam += target.speed * (deltaTime / 1000);
+                target.x = target.startX + Math.cos(target.timeParam) * 70;
+                target.y = target.startY + Math.sin(target.timeParam) * 70;
+            } else if (target.type === 'teleport') {
+                target.timeSinceTeleport += deltaTime;
+                if (target.timeSinceTeleport > target.teleportInterval) {
+                    // Jump to a random Y position between 200 and 450
+                    target.y = 200 + Math.random() * 250;
+                    target.timeSinceTeleport = 0;
+                }
+            }
+
+            // Update Arrow Flight
+            if (arrow.active) {
+                arrow.vy += GRAVITY;
+                arrow.x += arrow.vx;
+                arrow.y += arrow.vy;
+                arrow.angle = Math.atan2(arrow.vy, arrow.vx);
+
+                // Collision Detection (Circle vs Point)
+                const dist = Math.hypot(arrow.x - target.x, arrow.y - target.y);
+                if (dist <= target.radius) {
+                    handleHit();
+                    return;
+                }
+
+                // Out of bounds (ground or off-screen)
+                if (arrow.y > canvas.height + 50 || arrow.x > canvas.width + 50) {
+                    // Missed the target! But player doesn't lose a life.
+                    // Just reset the arrow so they can shoot again quickly.
+                    arrow.active = false;
+                }
+            }
+
+            // Update Bow Charging UI
+            if (isHolding) {
+                const heldTime = Date.now() - chargeStartTime;
+                currentPower = Math.min(heldTime / MAX_CHARGE_TIME, 1.0);
+            }
+        }
+
+        // --- RENDER FUNCTIONS ---
+
+        function drawArcher() {
+            ctx.save();
+            ctx.translate(archer.x, archer.y);
+            
+            // Stick figure body
+            ctx.strokeStyle = '#2c3e50';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, 0); ctx.lineTo(0, 50); // Body
+            ctx.moveTo(0, 50); ctx.lineTo(-15, 90); // Leg L
+            ctx.moveTo(0, 50); ctx.lineTo(15, 90); // Leg R
+            ctx.stroke();
+
+            // Head
+            ctx.beginPath();
+            ctx.arc(0, -20, 15, 0, Math.PI * 2);
+            ctx.fillStyle = '#ecf0f1';
+            ctx.fill(); ctx.stroke();
+
+            // Arms and Bow (rotates with mouse)
+            ctx.rotate(archer.angle);
+
+            // Bow
+            ctx.strokeStyle = '#8e44ad';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(20, 0, 30, -Math.PI / 2.5, Math.PI / 2.5);
+            ctx.stroke();
+
+            // Bowstring
+            let pull = isHolding ? currentPower * 30 : 0;
+            ctx.strokeStyle = '#7f8c8d';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(20 + Math.cos(-Math.PI / 2.5) * 30, Math.sin(-Math.PI / 2.5) * 30);
+            ctx.lineTo(20 - pull, 0);
+            ctx.lineTo(20 + Math.cos(Math.PI / 2.5) * 30, Math.sin(Math.PI / 2.5) * 30);
+            ctx.stroke();
+
+            // Loaded arrow
+            if (!arrow.active) {
+                drawSingleArrow(20 - pull, 0, 0);
+            }
+
+            ctx.restore();
+        }
+
+        function drawSingleArrow(x, y, angle) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            
+            ctx.strokeStyle = '#8b4513';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-20, 0); ctx.lineTo(30, 0); // Shaft
+            ctx.stroke();
+
+            ctx.fillStyle = '#bdc3c7';
+            ctx.beginPath();
+            ctx.moveTo(30, 0); ctx.lineTo(20, -5); ctx.lineTo(20, 5); // Head
+            ctx.fill();
+
+            ctx.strokeStyle = '#e74c3c';
+            ctx.beginPath();
+            ctx.moveTo(-20, 0); ctx.lineTo(-25, -5); // Feathers
+            ctx.moveTo(-15, 0); ctx.lineTo(-20, -5);
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+
+        function drawTarget() {
+            const colors = ['#e74c3c', '#ecf0f1', '#e74c3c', '#f1c40f'];
+            const rings = 4;
+            
+            for (let i = 0; i < rings; i++) {
+                ctx.beginPath();
+                ctx.arc(target.x, target.y, target.radius - (i * (target.radius / rings)), 0, Math.PI * 2);
+                ctx.fillStyle = colors[i];
+                ctx.fill();
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = '#333';
+                ctx.stroke();
+            }
+
+            // Draw a ghosted stand if static or updown (not for flying/teleporting targets)
+            if (target.type === 'static' || target.type === 'updown') {
+                ctx.fillStyle = 'rgba(139, 69, 19, 0.5)';
+                ctx.fillRect(target.x - 5, target.y + target.radius, 10, canvas.height - (target.y + target.radius));
+            }
+        }
+
+        function drawUI() {
+            // Ground
+            ctx.fillStyle = '#27ae60';
+            ctx.fillRect(0, 540, canvas.width, 60);
+
+            // Top UI Panel
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.fillRect(0, 0, canvas.width, 50);
+
+            // Lives
+            ctx.fillStyle = '#e74c3c';
+            ctx.font = '24px Arial';
+            ctx.fillText(`❤️ x ${lives}`, 20, 32);
+
+            // Timer
+            ctx.fillStyle = timeLeft <= 5 ? '#e74c3c' : '#ecf0f1'; // Red if 5 seconds or less
+            ctx.font = 'bold 24px Arial';
+            ctx.fillText(`Time: ${timeLeft.toFixed(1)}s`, canvas.width / 2 - 60, 32);
+
+            // Level Text
+            ctx.fillStyle = '#ecf0f1';
+            ctx.font = '20px Arial';
+            ctx.fillText(`Level ${currentLevel + 1} / 8`, canvas.width - 140, 32);
+
+            // Power Bar (Bottom Left)
+            ctx.fillStyle = 'rgba(0,0,0,0.5)';
+            ctx.fillRect(20, 560, 200, 20);
+            
+            let barColor = '#2ecc71';
+            if (currentPower > 0.7) barColor = '#e74c3c'; 
+            else if (currentPower > 0.4) barColor = '#f1c40f'; 
+            
+            ctx.fillStyle = barColor;
+            ctx.fillRect(20, 560, 200 * currentPower, 20);
+
+            ctx.fillStyle = '#fff';
+            ctx.font = '14px Arial';
+            ctx.fillText('Power', 25, 575);
+        }
+
+        function gameLoop(timestamp) {
+            if (!isPlaying) return;
+
+            // Calculate Delta Time safely
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const deltaTime = timestamp - lastTimestamp;
+            lastTimestamp = timestamp;
+
+            // Clear Screen
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Update Mechanics
+            updatePhysics(deltaTime);
+
+            // Render
+            if (isPlaying) { 
+                // Only draw if still playing (prevents drawing glitch if game over hit during updatePhysics)
+                drawTarget();
+                drawArcher();
+                if (arrow.active) drawSingleArrow(arrow.x, arrow.y, arrow.angle);
+                drawUI();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
